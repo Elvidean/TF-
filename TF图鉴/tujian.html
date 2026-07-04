@@ -1,0 +1,189 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小卡图鉴</title>
+  <style>
+    body {
+      font-family: "Helvetica Neue", sans-serif;
+      background: #1e1e2e;
+      color: #eee;
+      text-align: center;
+      padding: 20px;
+      margin: 0;
+    }
+    h1 {
+      margin-bottom: 10px;
+    }
+    .card-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      max-width: 800px;
+      margin: 30px auto;
+    }
+    .card {
+      width: 140px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      transition: transform 0.3s;
+    }
+    .card img {
+      width: 100%;
+      display: block;
+    }
+    /* 未收集的卡片变灰 */
+    .card.locked img {
+      filter: grayscale(100%) brightness(0.5);
+    }
+    .card-name {
+      padding: 8px;
+      font-size: 14px;
+      background: #2a2a3a;
+    }
+    .locked .card-name {
+      color: #888;
+    }
+    .collected .card-name {
+      color: #ffd700;
+      font-weight: bold;
+    }
+    /* 音乐提示 */
+    #music-hint {
+      margin-top: 15px;
+      color: #aaa;
+      font-size: 14px;
+    }
+    #play-btn {
+      background: #ff6b6b;
+      border: none;
+      color: white;
+      padding: 8px 18px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 16px;
+      margin-left: 10px;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🌟 我的小卡图鉴</h1>
+  <p>扫描卡片背后二维码可点亮对应卡片</p>
+
+  <!-- 图鉴网格 -->
+  <div class="card-grid" id="cardGrid"></div>
+
+  <!-- 音乐播放区域 -->
+  <div id="music-hint">
+    🎵 音乐未播放 
+    <button id="play-btn">▶ 播放音乐</button>
+  </div>
+
+  <!-- 背景音乐 -->
+  <audio id="bgm" loop preload="auto">
+    <source src="music.mp3" type="audio/mpeg">
+    您的浏览器不支持音频播放。
+  </audio>
+
+  <script>
+    // ========== 1. 定义你的卡片库 ==========
+    const allCards = [
+      { id: "card_01", name: "邓恩熙", img: "images/card01.jpg" },
+      { id: "card_02", name: "张艺凡", img: "images/card02.jpg" },
+      { id: "card_03", name: "王俊凯", img: "images/card03.jpg" },
+      { id: "card_04", name: "王源", img: "images/card04.jpg" },
+      { id: "card_05", name: "易烊千玺", img: "images/card05.jpg" },
+      { id: "card_06", name: "丁程鑫", img: "images/card06.jpg" },
+      { id: "card_07", name: "马嘉祺", img: "images/card07.jpg" },
+      { id: "card_08", name: "张真源", img: "images/card08.jpg" },
+      { id: "card_09", name: "宋亚轩", img: "images/card09.jpg" },
+      { id: "card_10", name: "贺峻霖", img: "images/card10.jpg" },
+      { id: "card_11", name: "严浩翔", img: "images/card11.jpg" },
+      { id: "card_12", name: "刘耀文", img: "images/card12.jpg" },
+      { id: "card_13", name: "敖子逸", img: "images/card13.jpg" },
+      { id: "card_14", name: "姚景元", img: "images/card14.jpg" },
+      // ... 按需添加更多
+    ];
+
+    // ========== 2. 读取 URL 参数，记录收集 ==========
+    const urlParams = new URLSearchParams(window.location.search);
+    const scannedCardId = urlParams.get("card");
+
+    // 从 localStorage 读取已有收集记录
+    let collected = JSON.parse(localStorage.getItem("collectedCards")) || [];
+    // 如果扫描到了卡片，且之前未收集，则加入列表并保存
+    if (scannedCardId && !collected.includes(scannedCardId)) {
+      collected.push(scannedCardId);
+      localStorage.setItem("collectedCards", JSON.stringify(collected));
+    }
+
+    // ========== 3. 渲染图鉴 ==========
+    const grid = document.getElementById("cardGrid");
+    grid.innerHTML = "";
+
+    allCards.forEach(card => {
+      const isCollected = collected.includes(card.id);
+      const cardDiv = document.createElement("div");
+      cardDiv.className = "card " + (isCollected ? "collected" : "locked");
+      cardDiv.innerHTML = `
+        <img src="${card.img}" alt="${card.name}">
+        <div class="card-name">${isCollected ? "✨ " + card.name : "🔒 " + card.name}</div>
+      `;
+      grid.appendChild(cardDiv);
+    });
+
+    // ========== 4. 播放音乐（处理自动播放限制） ==========
+    const bgm = document.getElementById("bgm");
+    const playBtn = document.getElementById("play-btn");
+    const musicHint = document.getElementById("music-hint");
+
+    // 尝试自动播放（多数浏览器会阻止无交互的自动播放）
+    function tryAutoPlay() {
+      const playPromise = bgm.play();
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
+          // 自动播放成功
+          musicHint.innerHTML = "🎵 音乐播放中";
+          playBtn.classList.add("hidden");
+        }).catch(() => {
+          // 自动播放被阻止，显示播放按钮
+          musicHint.innerHTML = "🎵 点击播放音乐 <button id='play-btn'>▶ 播放音乐</button>";
+          // 重新绑定按钮事件（因为 innerHTML 替换了）
+          document.getElementById("play-btn").addEventListener("click", () => {
+            bgm.play();
+            musicHint.innerHTML = "🎵 音乐播放中";
+          });
+        });
+      }
+    }
+
+    // 用户一旦有任何点击，也可以尝试恢复播放
+    document.body.addEventListener("click", () => {
+      if (bgm.paused) {
+        bgm.play().catch(() => {});
+        if (!bgm.paused) {
+          musicHint.innerHTML = "🎵 音乐播放中";
+        }
+      }
+    }, { once: false });
+
+    // 页面加载时尝试
+    tryAutoPlay();
+
+    // 如果用户手动点播放按钮（按钮在 musicHint 中重新生成后）
+    if (playBtn) {
+      playBtn.addEventListener("click", () => {
+        bgm.play();
+        musicHint.innerHTML = "🎵 音乐播放中";
+      });
+    }
+  </script>
+</body>
+</html>
